@@ -1,0 +1,61 @@
+diff --git a/node_modules/@react-native-async-storage/async-storage/android/build.gradle b/node_modules/@react-native-async-storage/async-storage/android/build.gradle
+index 2e4ac94..d4e703e 100644
+--- a/node_modules/@react-native-async-storage/async-storage/android/build.gradle
++++ b/node_modules/@react-native-async-storage/async-storage/android/build.gradle
+@@ -18,7 +18,10 @@ buildscript {
+ 
+ apply from: "config.gradle"
+ apply plugin: "com.android.library"
+-apply plugin: "kotlin-android"
++// AGP 9+ with built-in Kotlin (android.builtInKotlin=true) already provides Kotlin support
++if (project.extensions.findByName("kotlin") == null) {
++    apply plugin: "kotlin-android"
++}
+ apply plugin: "com.facebook.react"
+ 
+ // ksp/room is required to support legacy storage
+diff --git a/node_modules/@react-native-async-storage/async-storage/android/config.gradle b/node_modules/@react-native-async-storage/async-storage/android/config.gradle
+index 0b12d2f..4fa84fc 100644
+--- a/node_modules/@react-native-async-storage/async-storage/android/config.gradle
++++ b/node_modules/@react-native-async-storage/async-storage/android/config.gradle
+@@ -30,6 +30,22 @@ String getKspVersion(String kotlinVersion) {
+         return overriddenKspVersion
+     }
+ 
++    // AGP's built-in Kotlin (AGP 9+) requires KSP 2.3.4 or newer
++    if (isBuiltInKotlinEnabled()) {
++        String builtInKotlinKsp = "2.3.7"
++        logger.info("[AsyncStorage] AGP built-in Kotlin enabled, using ksp version: ${builtInKotlinKsp}")
++        return builtInKotlinKsp
++    }
++
++    def (kotlinMajor, kotlinMinor) = kotlinVersion.tokenize('.')[0..1]*.toInteger()
++    if (kotlinMajor > 2 || (kotlinMajor == 2 && kotlinMinor >= 3)) {
++        // Since 2.3.0 the KSP version is no longer tied to the Kotlin version
++        String ksp2 = "2.3.7"
++        logger.info("[AsyncStorage] Using ksp version: ${ksp2}")
++        return ksp2
++    }
++
++
+     // https://kotlinlang.org/docs/releases.html#release-details
+     // https://github.com/google/ksp/releases
+     def kspVersions = [
+@@ -53,6 +69,17 @@ String getKspVersion(String kotlinVersion) {
+     return defKsp
+ }
+ 
++boolean isBuiltInKotlinEnabled() {
++    if (rootProject.findProperty("android.builtInKotlin")?.toString() == "false") {
++        return false
++    }
++    try {
++        return com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger() >= 9
++    } catch (Throwable ignored) {
++        return false
++    }
++}
++
+ def getConfigValueOrDefault(name) {
+     if (rootProject.ext.has(name)) {
+         return rootProject.ext.get(name)
